@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ciel Libre - vol 3D</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <canvas id="game-canvas" aria-label="Vue 3D du jeu"></canvas>
+
+  <!-- ===================== MENU D'ACCUEIL ===================== -->
+  <main id="menu" class="overlay">
+    <div class="panel menu-panel">
+      <header>
+        <h1>Ciel Libre</h1>
+        <p>Décolle, explore la vallée et reviens te poser.</p>
+      </header>
+
+      <fieldset>
+        <legend>Avion</legend>
+        <div class="choices">
+          <label class="choice">
+            <input type="radio" name="plane" value="fighter" checked>
+            <span><strong>Chasseur</strong><small>Rapide, très maniable</small></span>
+          </label>
+          <label class="choice">
+            <input type="radio" name="plane" value="light">
+            <span><strong>Avion léger</strong><small>Hélice, facile à poser</small></span>
+          </label>
+          <label class="choice">
+            <input type="radio" name="plane" value="liner">
+            <span><strong>Avion de ligne</strong><small>Lourd, inertie élevée</small></span>
+          </label>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Météo</legend>
+        <div class="choices">
+          <label class="choice"><input type="radio" name="weather" value="sun" checked><span><strong>Soleil</strong></span></label>
+          <label class="choice"><input type="radio" name="weather" value="rain"><span><strong>Pluie</strong></span></label>
+          <label class="choice"><input type="radio" name="weather" value="snow"><span><strong>Neige</strong></span></label>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Moment</legend>
+        <div class="choices">
+          <label class="choice"><input type="radio" name="time" value="morning"><span><strong>Matin</strong></span></label>
+          <label class="choice"><input type="radio" name="time" value="day" checked><span><strong>Journée</strong></span></label>
+          <label class="choice"><input type="radio" name="time" value="evening"><span><strong>Soir</strong></span></label>
+        </div>
+      </fieldset>
+
+      <button id="btn-start" class="btn primary" type="button" disabled>Lancer</button>
+      <p id="menu-status" class="status" role="status">Chargement…</p>
+
+      <details class="controls-help">
+        <summary>Commandes</summary>
+        <dl>
+          <dt><kbd>I</kbd></dt><dd>Démarrer / couper le moteur</dd>
+          <dt><kbd>R</kbd> <kbd>F</kbd></dt><dd>Gaz + / gaz −</dd>
+          <dt><kbd>Z</kbd> <kbd>S</kbd></dt><dd>Piquer / cabrer (tangage)</dd>
+          <dt><kbd>Q</kbd> <kbd>D</kbd></dt><dd>Incliner à gauche / à droite (roulis)</dd>
+          <dt><kbd>A</kbd> <kbd>E</kbd></dt><dd>Lacet gauche / droite (direction au sol)</dd>
+          <dt><kbd>Espace</kbd></dt><dd>Boost</dd>
+          <dt><kbd>G</kbd></dt><dd>Sortir / rentrer le train</dd>
+          <dt><kbd>B</kbd></dt><dd>Freins (au sol)</dd>
+          <dt><kbd>C</kbd></dt><dd>Changer de caméra</dd>
+          <dt><kbd>P</kbd></dt><dd>Pause</dd>
+          <dt><kbd>N</kbd></dt><dd>Son activé / coupé</dd>
+          <dt><kbd>H</kbd></dt><dd>Afficher / masquer l'aide en vol</dd>
+        </dl>
+      </details>
+    </div>
+  </main>
+
+  <!-- ===================== HUD ===================== -->
+  <div id="hud" class="hidden">
+    <div class="hud-box hud-speed">
+      <span class="hud-label">Vitesse</span>
+      <span><output id="hud-speed">0</output> <small>km/h</small></span>
+    </div>
+
+    <div class="hud-box hud-alt">
+      <span class="hud-label">Altitude</span>
+      <span><output id="hud-alt">0</output> <small>m</small></span>
+      <small>sol <output id="hud-agl">0</output> m</small>
+    </div>
+
+    <div class="hud-box hud-systems">
+      <div class="gauge">
+        <span>Gaz</span>
+        <div class="bar"><i id="hud-throttle"></i></div>
+        <output id="hud-throttle-val">0 %</output>
+      </div>
+      <div class="gauge">
+        <span>Boost</span>
+        <div class="bar"><i id="hud-boost" class="boost"></i></div>
+        <output id="hud-boost-val">100 %</output>
+      </div>
+      <div class="gauge">
+        <span>Intégrité</span>
+        <div class="bar"><i id="hud-health" class="health"></i></div>
+        <output id="hud-health-val">100 %</output>
+      </div>
+      <div class="gauge">
+        <span>Temp.</span>
+        <div class="bar"><i id="hud-temp" class="temp"></i></div>
+        <output id="hud-temp-val">froid</output>
+      </div>
+      <div class="flags">
+        <span id="hud-gear" class="flag ok">Train sorti</span>
+        <span id="hud-engine" class="flag">Moteur coupé</span>
+      </div>
+    </div>
+
+    <div id="hud-alerts" class="hud-alerts" role="alert">
+      <span id="alert-collision" class="alert hidden">Collision ! Remonte</span>
+      <span id="alert-overheat" class="alert hidden">Surchauffe moteur</span>
+      <span id="alert-stall" class="alert hidden">Décrochage</span>
+      <span id="alert-gear" class="alert warn hidden">Train non sorti</span>
+      <span id="alert-failure" class="alert hidden">Panne moteur</span>
+    </div>
+
+    <p id="hud-message" class="hud-message" role="status"></p>
+
+    <div id="hud-help" class="hud-box hud-help">
+      <kbd>I</kbd> moteur · <kbd>R</kbd>/<kbd>F</kbd> gaz · <kbd>Z</kbd>/<kbd>S</kbd> tangage ·
+      <kbd>Q</kbd>/<kbd>D</kbd> roulis · <kbd>A</kbd>/<kbd>E</kbd> lacet · <kbd>Espace</kbd> boost ·
+      <kbd>G</kbd> train · <kbd>B</kbd> freins · <kbd>C</kbd> caméra · <kbd>P</kbd> pause · <kbd>H</kbd> masquer
+    </div>
+  </div>
+
+  <!-- ===================== PAUSE ===================== -->
+  <section id="pause-screen" class="overlay hidden">
+    <div class="panel small">
+      <h2>Pause</h2>
+      <button id="btn-resume" class="btn primary" type="button">Reprendre</button>
+      <button id="btn-pause-menu" class="btn" type="button">Retour au menu</button>
+    </div>
+  </section>
+
+  <!-- ===================== CRASH ===================== -->
+  <div id="fade"></div>
+  <section id="crash-screen" class="overlay hidden">
+    <div class="panel small">
+      <h2>Crash</h2>
+      <p id="crash-reason">L'appareil est détruit.</p>
+      <button id="btn-restart" class="btn primary" type="button">Recommencer</button>
+      <button id="btn-crash-menu" class="btn" type="button">Retour au menu</button>
+    </div>
+  </section>
+
+  <noscript><p class="noscript">Ce jeu a besoin de JavaScript.</p></noscript>
+
+  <!-- Three.js r160 en script global : fonctionne aussi en ouvrant index.html directement (file://) -->
+  <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/world.js"></script>
+  <script src="js/aircraft.js"></script>
+  <script src="js/fx.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/main.js"></script>
+  <script>
+    // Diagnostic de chargement : main.js doit définir SKY.Main et activer le bouton.
+    (function () {
+      var status = document.getElementById('menu-status');
+      if (!window.THREE) {
+        status.textContent = 'Three.js n’a pas pu être chargé. Vérifie la connexion Internet puis recharge la page.';
+      } else if (!window.SKY || !window.SKY.Main) {
+        status.textContent = 'Il manque encore aircraft.js, fx.js, ui.js ou main.js dans le dossier js/.';
+      }
+    })();
+  </script>
+</body>
+</html>
